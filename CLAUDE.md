@@ -22,6 +22,10 @@ googleapis, zod. Stdio, Streamable HTTP and per-user MCP OAuth (SQLite via
 4. Claude reviews the diff against Acceptance, runs the checks below, and
    records the verdict in Review. Fixes go into a new task file that links the
    old one; a reviewed task file is never edited further.
+5. Exception: small review findings (up to ~10 changed lines) Claude fixes
+   itself during review, without a new task file or Antigravity round, and
+   notes them in Review. Features and bigger changes still go to Gemini.
+   Commit, merge and deploy rules below are unchanged.
 
 ## Rules
 
