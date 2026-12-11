@@ -27,3 +27,6 @@ repro-*.mjs
 
 # Task briefs for the Claude → Gemini (Antigravity) workflow; local only.
 .tasks/
+
+# Local agent instructions; kept out of the public repo.
+CLAUDE.md
