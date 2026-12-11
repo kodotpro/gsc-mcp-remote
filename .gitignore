@@ -24,3 +24,6 @@ probe-platform-properties.mjs
 
 # Stray reproduction scripts from audits; belong in the scratchpad, not the repo.
 repro-*.mjs
+
+# Task briefs for the Claude → Gemini (Antigravity) workflow; local only.
+.tasks/
