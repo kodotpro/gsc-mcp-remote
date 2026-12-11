@@ -101,7 +101,7 @@ console.log("Date ranges");
   const cur = getDateRange(28);
   const prior = getPriorDateRange(28);
   const span = (r) => (Date.parse(r.endDate) - Date.parse(r.startDate)) / 86_400_000 + 1;
-  check("a 28-day range is 28 days long and ends yesterday", span(cur) === 28 && ageDays(cur.endDate) === 1, show(cur));
+  check("a 28-day range is 28 days long and ends yesterday", span(cur) === 28 && cur.endDate === new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), show(cur));
   check("the prior range is the same length", span(prior) === 28, show(prior));
   check("...and ends the day before the current one starts",
     (Date.parse(cur.startDate) - Date.parse(prior.endDate)) / 86_400_000 === 1, `${prior.endDate} / ${cur.startDate}`);
