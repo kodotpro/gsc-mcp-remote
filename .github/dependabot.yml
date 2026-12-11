@@ -4,6 +4,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Kyiv"
+    open-pull-requests-limit: 5
+    # Wait 3 days after release before proposing version updates; security
+    # updates bypass cooldown.
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       # Only patch/minor land bundled — majors get their own PR each for
       # individual review rather than riding along in a group that looks
@@ -14,8 +24,22 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # Bundle security fixes into one PR instead of one per package.
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Kyiv"
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      actions:
+        patterns:
+          - "*"
