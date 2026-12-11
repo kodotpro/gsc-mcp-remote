@@ -27,7 +27,7 @@ Tool reference by group, with parameters and defaults: [opportunities](https://g
 - [Why this one](#why-this-one)
 - [What you can ask](#what-you-can-ask)
 - [**Get connected**](#get-connected)
-- [All 32 tools](#all-32-tools)
+- [All 33 tools](#all-33-tools)
 - [Run it on your own machine](#run-it-on-your-own-machine)
 - [Security and privacy](#security-and-privacy)
 - [Troubleshooting](#troubleshooting)
@@ -106,7 +106,7 @@ Then you are connected. Ask:
 
 and go from there. Google's own Search Console permissions decide what you can see — this server cannot show you a property Google would not, and it never gains write access to anything.
 
-If you would rather your Google token never left your own machine, [run it locally](#run-it-on-your-own-machine) — it is the same 32 tools.
+If you would rather your Google token never left your own machine, [run it locally](#run-it-on-your-own-machine) — it is the same 33 tools.
 
 ### Leaving
 
@@ -119,11 +119,11 @@ Two ways, either is enough:
 
 ---
 
-## All 32 tools
+## All 33 tools
 
-Thirty-two SEO analysis tools, grouped by what you would reach for them to do.
+Thirty-three SEO analysis tools, grouped by what you would reach for them to do.
 
-Tools marked **P** take an optional `site_url` to target any property your credential can see. 26 do; 7 are property-independent by design.
+Tools marked **P** take an optional `site_url` to target any property your credential can see. 27 do; 6 are property-independent by design.
 
 ### Discovery
 
@@ -153,10 +153,11 @@ The core SEO workflows — each returns a diagnosis rather than a table.
 | `ctr_vs_benchmark` | Actual CTR against position benchmarks | P |
 | `check_alerts` | Severity-rated position, CTR, click and disappearance alerts | P |
 | `content_recommendations` | Prioritised update / create / consolidate actions | P |
-| `advanced_search_analytics` | Custom queries with arbitrary dimensions and filters | P |
+| `advanced_search_analytics` | Custom queries with arbitrary dimensions, filters, `search_type` (including `webMultimodal`), and `scope` (`overall` / `generativeAi`) | P |
 | `verify_claim` | Checks a numeric claim against live data before you state it | P |
 | `generate_report` | Full markdown performance report, returned in the conversation | P |
 | `inspect_url` | Whether a URL is indexed, and why or why not | P |
+| `genai_performance` | AI Overviews, AI Mode and Discover AI clicks, impressions and share of total (`scope=generativeAi`, from 2026-05-18) | P |
 | `genai_conversation_queries` | AI-conversation artefacts hiding in your query data | P |
 
 ### Image search
@@ -176,7 +177,7 @@ These pass `type=image` to the Search Analytics API — a surface most third-par
 
 ### Indexing and sitemaps (write tools)
 
-These change something in Google, so they require `GSC_SCOPES=full` and are unavailable in hosted per-user mode, which requests the read-only scope only. Hosted mode runs the other 30 tools.
+These change something in Google, so they require `GSC_SCOPES=full` and are unavailable in hosted per-user mode, which requests the read-only scope only. Hosted mode runs the other 31 tools.
 
 | Tool | What it does | P |
 |------|--------------|---|
@@ -193,7 +194,7 @@ These change something in Google, so they require `GSC_SCOPES=full` and are unav
 "What properties do I have?" → then "run content decay on the second one"
 ```
 
-Ask for `list_properties` to get exact strings. Property identifiers are easy to mistype, and a domain property (`sc-domain:example.com`) is a *different* property from a URL-prefix one (`https://example.com/`), with different data. `GSC_SITE_URLS` (comma-separated) feeds `multi_site_dashboard`'s default list.
+Ask for `list_properties` to get exact strings. Property identifiers are easy to mistype, and a domain property (`sc-domain:example.com`) is a *different* property from a URL-prefix one (`https://example.com/`), with different data. Platform properties (`sc-creator-profile:` for YouTube, Instagram, TikTok and X) are labelled by `list_properties` and accepted by `set_default_property` and Search Analytics tools unchanged; URL Inspection, sitemaps and `image_page_audit` do not apply to them. `GSC_SITE_URLS` (comma-separated) feeds `multi_site_dashboard`'s default list.
 
 ### Interactive views (MCP Apps)
 
@@ -209,7 +210,7 @@ Tool descriptions instruct the model to base analysis only on returned data, and
 
 Everything above works without installing anything. But this is open source, and there are two good reasons to run it yourself: your Google token never leaves your machine, and local mode is the only mode with the **write tools** (sitemap submission and the Indexing API), which the hosted service deliberately does not offer.
 
-Same 32 tools, running over stdio.
+Same 33 tools, running over stdio.
 
 **1. Clone and build.** Not published to npm yet, so install from source:
 
@@ -385,6 +386,14 @@ Not affiliated with or endorsed by Google or Anthropic. "Google" and "Google Sea
 ---
 
 ## Changelog
+
+**v3.12.0** — Generative AI scope, `webMultimodal` search type, and platform properties, following Google's 2026-12-09 Search Console API update.
+
+**Generative AI performance.** New `genai_performance` tool queries `scope=generativeAi` (AI Overviews, AI Mode, Discover AI features; data from 2026-05-18; no `position` or `query` dimension) alongside `scope=overall` for the same range and dimension, returning AI clicks, impressions, CTR, and AI share of overall impressions and clicks. Requests starting before 2026-05-18 are clamped with an explicit note, and empty responses return a clear summary rather than an error. `advanced_search_analytics` now accepts `scope` (`overall` | `generativeAi`) and `search_type: "webMultimodal"` (Google Lens, Circle to Search, image uploads in Search), refusing invalid `generativeAi` combinations before calling Google and omitting `position` in that scope.
+
+**Platform properties.** `list_properties` now classifies `sc-creator-profile:` entries (YouTube, Instagram, TikTok, X) as `type: "platform"` with `platform`, `handle` and a readable `label` when provided. `set_default_property` accepts `sc-creator-profile:` identifiers, and `image_page_audit` refuses them before fetching.
+
+**Maintenance.** Dependency refresh (`googleapis` `^191.0.0`, `node-html-parser` `^9.0.17`, `@types/node` `^26.6.12`, lockfile refresh closing `cross-spawn` and `hono` alerts), afternoon-UTC flaky date test fix in `scripts/check-analytics.mjs`, and Dependabot tuning.
 
 **v3.11.0** — MCP Apps: ten tools now come with an interactive view. In a client that supports the MCP Apps extension, `site_snapshot`, `multi_site_dashboard`, `quick_wins`, `ctr_opportunities`, `traffic_drops`, `content_gaps`, `content_decay`, `ctr_vs_benchmark`, `cannibalization_check` and `check_alerts` render their result as cards and sortable tables beside the conversation, in k-o.pro's look (its paper palette, hairline tiles, mint accent and monospace pills, with Host Grotesk on a hosted deployment). Every other client ignores the extra field and gets the text result exactly as before; nothing about the data returned to the model changed.
 

@@ -1,5 +1,6 @@
 import { imageDimensions, MEASURABLE_FORMATS } from "../image-dimensions.js";
 import exifr from "exifr";
+import { defaultSiteUrl } from "../auth.js";
 import { isRemoteMode } from "../runtime.js";
 import { boundedText } from "../guardrails.js";
 import { extractPageFacts, type ImgFact } from "../page-extract.js";
@@ -406,6 +407,15 @@ export async function imagePageAudit(
   maxImagesPerPage: number = 12,
   maxImagesReported: number = 20
 ): Promise<{ audits: PageAudit[]; overall: Record<string, unknown> }> {
+  const activeProperty = defaultSiteUrl();
+  if (
+    activeProperty?.startsWith("sc-creator-profile:") ||
+    urls.some((u) => u.trim().startsWith("sc-creator-profile:"))
+  ) {
+    throw new Error(
+      "image_page_audit cannot run on a platform property (sc-creator-profile:): platform properties have no pages of yours to audit."
+    );
+  }
   // Clamp here too, not only in the tool schema: this function is exported and
   // composed from elsewhere, and the number multiplies in-flight fetches.
   maxImagesPerPage = Math.max(1, Math.min(50, Math.floor(maxImagesPerPage) || 12));

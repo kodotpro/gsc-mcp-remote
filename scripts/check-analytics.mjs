@@ -35,6 +35,9 @@ const { contentDecay } = await import("../dist/tools/content-decay.js");
 const { ctrVsBenchmark } = await import("../dist/tools/ctr-vs-benchmark.js");
 const { checkAlerts } = await import("../dist/tools/check-alerts.js");
 const { advancedSearchAnalytics } = await import("../dist/tools/advanced-search-analytics.js");
+const { genaiPerformance, GENAI_DATA_START } = await import("../dist/tools/genai-performance.js");
+const { listProperties } = await import("../dist/tools/list-properties.js");
+const { imagePageAudit } = await import("../dist/tools/image-page-audit.js");
 const { generateReport } = await import("../dist/tools/generate-report.js");
 const { submitBatch } = await import("../dist/tools/submit-url.js");
 const { explainGoogleError, isRetryableGoogleError, withGoogleRetry } = await import("../dist/google-errors.js");
@@ -314,6 +317,157 @@ console.log("advanced_search_analytics");
   const asc = await withRows(paged(rows), () => advancedSearchAnalytics(28, ["query", "country"], [], 500, "position", "ascending", SITE));
   check("ascending order works, and CTR/position are rounded for reading",
     same(asc.out.rows.map((r) => [r.keys[0], r.ctr, r.position]), [["b", 50, 1], ["c", 20, 2], ["a", 5, 3]]), show(asc.out.rows));
+
+  // scope=generativeAi and webMultimodal
+  const genaiRows = [{ keys: ["https://example.com/a"], clicks: 12, impressions: 200, ctr: 0.06 }];
+  const genai = await withRows(paged(genaiRows), () =>
+    advancedSearchAnalytics(28, ["page"], [], 100, "clicks", "descending", SITE, "webMultimodal", "generativeAi"));
+  check("scope=generativeAi sends scope and type in requestBody and omits position from rows",
+    genai.calls[0].scope === "generativeAi" &&
+    genai.calls[0].type === "webMultimodal" &&
+    genai.out.rows.length === 1 &&
+    !("position" in genai.out.rows[0]) &&
+    genai.out.rows[0].clicks === 12,
+    show({ call: genai.calls[0], row: genai.out.rows[0] }));
+
+  for (const [label, fn] of [
+    ["search_type: image", () => advancedSearchAnalytics(28, ["page"], [], 100, "clicks", "descending", SITE, "image", "generativeAi")],
+    ["query dimension", () => advancedSearchAnalytics(28, ["query"], [], 100, "clicks", "descending", SITE, "web", "generativeAi")],
+    ["query filter", () => advancedSearchAnalytics(28, ["page"], [{ dimension: "query", operator: "contains", expression: "seo" }], 100, "clicks", "descending", SITE, "web", "generativeAi")],
+    ["order_by: position", () => advancedSearchAnalytics(28, ["page"], [], 100, "position", "descending", SITE, "web", "generativeAi")],
+  ]) {
+    let called = 0;
+    const err = await withRows(() => { called++; return []; }, () => fn().catch((e) => e));
+    check(`scope=generativeAi refuses ${label} before calling Google`,
+      err.out instanceof Error && called === 0, `${called} calls, ${err.out}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+console.log("genai_performance");
+{
+  const respond = (body) => {
+    if (body.scope === "generativeAi") {
+      return [
+        { keys: ["https://example.com/a"], clicks: 10, impressions: 100, ctr: 0.1 },
+        { keys: ["https://example.com/b"], clicks: 5, impressions: 50, ctr: 0.1 },
+      ];
+    }
+    return [
+      row("https://example.com/a", 40, 500, 0.08, 3),
+      row("https://example.com/b", 25, 250, 0.1, 4),
+      row("https://example.com/c", 35, 250, 0.14, 2),
+    ];
+  };
+  const { out, calls } = await withRows(respond, () => genaiPerformance(28, "web", "page", 50, SITE));
+  check("runs both generativeAi and overall queries for the same range and dimension",
+    calls.length === 2 &&
+    calls.some((c) => c.scope === "generativeAi") &&
+    calls.some((c) => c.scope === "overall") &&
+    calls[0].startDate === calls[1].startDate &&
+    calls[0].endDate === calls[1].endDate,
+    show(calls));
+  check("computes totals and AI share of impressions and clicks without any position field",
+    out.totals.aiClicks === 15 &&
+    out.totals.aiImpressions === 150 &&
+    out.totals.aiCtr === 10 &&
+    out.totals.overallClicks === 100 &&
+    out.totals.overallImpressions === 1000 &&
+    out.totals.aiImpressionShare === 15 &&
+    out.totals.aiClickShare === 15 &&
+    !("position" in out.totals) &&
+    out.rows.every((r) => !("position" in r)),
+    show(out.totals));
+  check("computes per-row AI shares correctly",
+    out.rows[0].key === "https://example.com/a" &&
+    out.rows[0].aiImpressionShare === 20 &&
+    out.rows[0].aiClickShare === 25,
+    show(out.rows[0]));
+
+  // Clamp start date before 2026-05-18 (480 days ago is well before 2026-05-18)
+  const clamped = await withRows(respond, () => genaiPerformance(480, "web", "page", 50, SITE));
+  check("clamps a start date before 2026-05-18 and reports it",
+    clamped.out.dateRangeClamped === true &&
+    clamped.out.period.startDate === GENAI_DATA_START &&
+    clamped.calls.every((c) => c.startDate === GENAI_DATA_START) &&
+    typeof clamped.out.clampNote === "string" &&
+    clamped.out.clampNote.includes(GENAI_DATA_START),
+    show({ period: clamped.out.period, clampNote: clamped.out.clampNote }));
+
+  // Empty generativeAi response returns a non-error summary
+  const empty = await withRows((b) => (b.scope === "generativeAi" ? undefined : [row("https://example.com/a", 40, 500, 0.08, 3)]), () =>
+    genaiPerformance(28, "discover", "page", 50, SITE));
+  check("empty generativeAi response returns an explicit summary, not an error",
+    empty.out.rows.length === 0 &&
+    empty.out.totals.aiImpressions === 0 &&
+    /no generative ai impressions/i.test(empty.out.summary),
+    show(empty.out));
+}
+
+// ---------------------------------------------------------------------------
+console.log("Platform properties (list_properties, set_default_property, image_page_audit)");
+{
+  const platformUrl = "sc-creator-profile:tiktok.com/user/xyz";
+  const siteEntry = [
+    { siteUrl: SITE, permissionLevel: "siteOwner" },
+    { siteUrl: "https://example.com/", permissionLevel: "siteFullUser" },
+    {
+      siteUrl: platformUrl,
+      permissionLevel: "siteOwner",
+      platformProperty: { platform: "tiktok", handle: "xyz" },
+    },
+  ];
+  const { ctx } = fakeContext(() => []);
+  const saved = [];
+  const origClient = await ctx.getSearchConsole();
+  const customCtx = {
+    ...ctx,
+    getSearchConsole: async () => ({
+      ...origClient,
+      sites: { list: async () => ({ data: { siteEntry } }) },
+    }),
+    settings: {
+      getDefaultProperty: () => SITE,
+      setDefaultProperty: (p) => saved.push(p),
+    },
+  };
+  const listed = await runWithUserContext(customCtx, () => listProperties());
+  const plat = listed.properties.find((p) => p.siteUrl === platformUrl);
+  check("list_properties maps sc-creator-profile: with platformProperty to type/platform/handle/label",
+    plat?.type === "platform" &&
+    plat?.platform === "tiktok" &&
+    plat?.handle === "xyz" &&
+    plat?.label === "TikTok @xyz",
+    show(plat));
+
+  // set_default_property over MCP accepts sc-creator-profile:tiktok.com/user/xyz
+  const server = createServer();
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  const client = new Client({ name: "check-platform", version: "1" });
+  await client.connect(clientSide);
+  try {
+    await runWithUserContext(customCtx, async () => {
+      const res = await client.callTool({ name: "set_default_property", arguments: { site_url: platformUrl } });
+      check("set_default_property accepts sc-creator-profile:tiktok.com/user/xyz",
+        res.isError !== true && saved[0] === platformUrl,
+        res.content?.[0]?.text);
+    });
+  } finally {
+    await client.close();
+    await server.close();
+  }
+
+  // image_page_audit refuses platform properties before any fetch
+  const platformDefaultCtx = {
+    ...customCtx,
+    settings: { getDefaultProperty: () => platformUrl, setDefaultProperty: () => {} },
+  };
+  const auditErr = await runWithUserContext(platformDefaultCtx, () =>
+    imagePageAudit(["https://tiktok.com/@xyz"]).catch((e) => e));
+  check("image_page_audit refuses platform properties before fetching",
+    auditErr instanceof Error && /platform properties/i.test(auditErr.message),
+    String(auditErr));
 }
 
 // ---------------------------------------------------------------------------
@@ -472,9 +626,10 @@ console.log("Over MCP: schemas, messages and the cost of tools/list");
     const bytes = JSON.stringify(tools).length;
     // It was 59,592 bytes (about 15,000 tokens) with the shared guidance pasted
     // onto every description. This ceiling keeps it from creeping back.
-    // 31 KB of names, descriptions and input schemas; about 1 KB naming the MCP
-    // Apps view on ten tools; about 9.5 KB for those ten tools' output schemas.
-    check("tools/list stays under 42.5 KB", bytes < 42_500, `${bytes} bytes`);
+    // ~32.5 KB of names, descriptions and input schemas (33 tools); about 1 KB
+    // naming the MCP Apps view on ten tools; about 9.5 KB for those ten tools'
+    // output schemas.
+    check("tools/list stays under 43.5 KB", bytes < 43_500, `${bytes} bytes`);
     const longest = tools.map((t) => [t.description.length, t.name]).sort((a, b) => b[0] - a[0])[0];
     check("no tool description runs past 600 characters", longest[0] <= 600, `${longest[1]}: ${longest[0]}`);
     check("the shared guidance is no longer repeated in any description",
