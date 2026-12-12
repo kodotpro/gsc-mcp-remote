@@ -391,7 +391,7 @@ Not affiliated with or endorsed by Google or Anthropic. "Google" and "Google Sea
 
 **Generative AI performance.** New `genai_performance` tool queries `scope=generativeAi` (AI Overviews, AI Mode, Discover AI features; data from 2026-05-18; no `position` or `query` dimension) alongside `scope=overall` for the same range and dimension, returning AI clicks, impressions, CTR, and AI share of overall impressions and clicks. Requests starting before 2026-05-18 are clamped with an explicit note, and empty responses return a clear summary rather than an error. `advanced_search_analytics` now accepts `scope` (`overall` | `generativeAi`) and `search_type: "webMultimodal"` (Google Lens, Circle to Search, image uploads in Search), refusing invalid `generativeAi` combinations before calling Google and omitting `position` in that scope.
 
-**Platform properties.** `list_properties` now classifies `sc-creator-profile:` entries (YouTube, Instagram, TikTok, X) as `type: "platform"` with `platform`, `handle` and a readable `label` when provided. `set_default_property` accepts `sc-creator-profile:` identifiers, and `image_page_audit` refuses them before fetching.
+**Platform properties.** `list_properties` now classifies `sc-creator-profile:` entries (YouTube, Instagram, TikTok, X) as `type: "platform"` with `platform`, `handle` and a readable `label` when provided. `set_default_property` accepts `sc-creator-profile:` identifiers.
 
 **Maintenance.** Dependency refresh (`googleapis` `^191.0.0`, `node-html-parser` `^9.0.17`, `@types/node` `^26.6.12`, lockfile refresh closing `cross-spawn` and `hono` alerts), afternoon-UTC flaky date test fix in `scripts/check-analytics.mjs`, and Dependabot tuning.
 

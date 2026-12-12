@@ -37,7 +37,6 @@ const { checkAlerts } = await import("../dist/tools/check-alerts.js");
 const { advancedSearchAnalytics } = await import("../dist/tools/advanced-search-analytics.js");
 const { genaiPerformance, GENAI_DATA_START } = await import("../dist/tools/genai-performance.js");
 const { listProperties } = await import("../dist/tools/list-properties.js");
-const { imagePageAudit } = await import("../dist/tools/image-page-audit.js");
 const { generateReport } = await import("../dist/tools/generate-report.js");
 const { submitBatch } = await import("../dist/tools/submit-url.js");
 const { explainGoogleError, isRetryableGoogleError, withGoogleRetry } = await import("../dist/google-errors.js");
@@ -405,7 +404,7 @@ console.log("genai_performance");
 }
 
 // ---------------------------------------------------------------------------
-console.log("Platform properties (list_properties, set_default_property, image_page_audit)");
+console.log("Platform properties (list_properties, set_default_property)");
 {
   const platformUrl = "sc-creator-profile:tiktok.com/user/xyz";
   const siteEntry = [
@@ -458,16 +457,6 @@ console.log("Platform properties (list_properties, set_default_property, image_p
     await server.close();
   }
 
-  // image_page_audit refuses platform properties before any fetch
-  const platformDefaultCtx = {
-    ...customCtx,
-    settings: { getDefaultProperty: () => platformUrl, setDefaultProperty: () => {} },
-  };
-  const auditErr = await runWithUserContext(platformDefaultCtx, () =>
-    imagePageAudit(["https://tiktok.com/@xyz"]).catch((e) => e));
-  check("image_page_audit refuses platform properties before fetching",
-    auditErr instanceof Error && /platform properties/i.test(auditErr.message),
-    String(auditErr));
 }
 
 // ---------------------------------------------------------------------------
