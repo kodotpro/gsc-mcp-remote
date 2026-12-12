@@ -1,11 +1,41 @@
+import type { searchconsole_v1 } from "googleapis";
 import { getSearchConsoleClient, defaultSiteUrl } from "../auth.js";
+
+/**
+ * googleapis 191 does not yet declare `platformProperty` on Schema$WmxSite;
+ * the field passes through at runtime for `sc-creator-profile:` entries.
+ */
+type WmxSiteWithPlatform = searchconsole_v1.Schema$WmxSite & {
+  platformProperty?: {
+    platform?: string;
+    handle?: string;
+  };
+};
+
+const PLATFORM_DISPLAY: Record<string, string> = {
+  youtube: "YouTube",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  x: "X",
+};
+
+function formatPlatformLabel(siteUrl: string, platform?: string, handle?: string): string {
+  const display = platform ? (PLATFORM_DISPLAY[platform.toLowerCase()] ?? platform) : "";
+  const formattedHandle = handle ? (handle.startsWith("@") ? handle : `@${handle}`) : "";
+  if (display && formattedHandle) return `${display} ${formattedHandle}`;
+  if (formattedHandle) return formattedHandle;
+  return siteUrl;
+}
 
 interface Property {
   siteUrl: string;
   permissionLevel: string;
-  type: "domain" | "url-prefix";
+  type: "domain" | "url-prefix" | "platform";
   isDefault: boolean;
   canAnalyse: boolean;
+  platform?: string;
+  handle?: string;
+  label?: string;
 }
 
 interface ListPropertiesResult {
@@ -30,18 +60,33 @@ export async function listProperties(): Promise<ListPropertiesResult> {
 
   const configuredDefault = defaultSiteUrl() ?? null;
 
-  const properties: Property[] = (response.data.siteEntry || []).map((entry) => {
+  const properties: Property[] = (response.data.siteEntry || []).map((rawEntry) => {
+    const entry: WmxSiteWithPlatform = rawEntry;
     const siteUrl = entry.siteUrl || "";
     const permissionLevel = entry.permissionLevel || "unknown";
-    return {
+    const isPlatform = siteUrl.startsWith("sc-creator-profile:");
+    const type: Property["type"] = isPlatform
+      ? "platform"
+      : siteUrl.startsWith("sc-domain:")
+        ? "domain"
+        : "url-prefix";
+    const prop: Property = {
       siteUrl,
       permissionLevel,
-      type: siteUrl.startsWith("sc-domain:") ? "domain" : "url-prefix",
+      type,
       isDefault: siteUrl === configuredDefault,
       // siteUnverifiedUser cannot read Search Analytics; surfacing this stops
       // the model from reporting an empty result as "no traffic".
       canAnalyse: permissionLevel !== "siteUnverifiedUser",
     };
+    if (isPlatform) {
+      const platform = entry.platformProperty?.platform;
+      const handle = entry.platformProperty?.handle;
+      if (platform) prop.platform = platform;
+      if (handle) prop.handle = handle;
+      prop.label = formatPlatformLabel(siteUrl, platform, handle);
+    }
+    return prop;
   });
 
   properties.sort((a, b) => a.siteUrl.localeCompare(b.siteUrl));

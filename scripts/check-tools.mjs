@@ -46,6 +46,7 @@ const NEEDS_SITE_URL = [
   "image_keyword_trends",
   "image_impressions_no_clicks",
   "image_content_decay",
+  "genai_performance",
   "genai_conversation_queries",
 ];
 

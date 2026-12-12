@@ -11,8 +11,10 @@ import { fetchAllRows, getDateRange } from "../analytics.js";
  * Aug 2026, after Anastasia Kourou surfaced "yes" / "yes go on" rows). The
  * result: conversation fragments, full agent prompts, and AI-visibility
  * tracker probes all land in the query table with impressions, positions and
- * clicks. The dedicated Generative AI report has no query dimension, so this
- * is the only query-level AI evidence Google exposes anywhere.
+ * clicks. AI-feature totals (clicks, impressions, CTR) are now available in the
+ * API via scope=generativeAi (see genai_performance), but that scope has no
+ * query dimension, so this remains the only query-level AI evidence Google
+ * exposes anywhere.
  *
  * Buckets:
  *  - artefact:       bare affirmations/continuations ("yes", "go on") — a

@@ -43,10 +43,12 @@ import { imagePagesOverview } from "./tools/image-pages-overview.js";
 import { imageKeywordTrends } from "./tools/image-keyword-trends.js";
 import { imageImpressionsNoClicks } from "./tools/image-impressions-no-clicks.js";
 import { imageContentDecay } from "./tools/image-content-decay.js";
-// v2.4 generative AI tools — the Generative AI report has no API, but AI Mode
-// conversation exhaust leaks into the regular query dimension. See the tool
-// file for the mechanism and sources.
+// Generative AI tools — AI-feature totals (clicks, impressions, CTR) are now in
+// the API via scope=generativeAi (genai_performance); query-level evidence is
+// still only available from conversation exhaust in regular web queries
+// (genai_conversation_queries).
 import { genaiConversationQueries } from "./tools/genai-conversation-queries.js";
+import { genaiPerformance } from "./tools/genai-performance.js";
 // v2.5: the bridge from "which pages fail in image search" to "why". Fetches
 // the user's own pages and audits the on-page image factors.
 import { imagePageAudit } from "./tools/image-page-audit.js";
@@ -120,8 +122,8 @@ function registerView(server: McpServer): void {
   );
 }
 
-/** Shape of a Search Console property: a domain property or a URL-prefix property. */
-const PROPERTY_PATTERN = /^(sc-domain:[A-Za-z0-9._-]+|https?:\/\/\S+)$/;
+/** Shape of a Search Console property: domain, URL-prefix, or platform (creator profile). */
+const PROPERTY_PATTERN = /^(sc-domain:[A-Za-z0-9._-]+|sc-creator-profile:\S+|https?:\/\/\S+)$/;
 
 /**
  * Outstanding disconnect confirmations, keyed by user id. Module-level on
@@ -417,7 +419,7 @@ function registerTools(server: McpServer): void {
   // 12. Advanced Search Analytics
   tool(
     "advanced_search_analytics",
-    "Run a custom search analytics query with flexible dimensions and filters. Supports country, device, query, and page filtering, plus search type (web/image/video/news/discover/googleNews). For power users who need specific data cuts.",
+    "Run a custom search analytics query with flexible dimensions and filters. Supports search_type (web/webMultimodal/image/video/news/discover/googleNews) and scope (overall or generativeAi for AI Overviews, AI Mode and Discover AI features; generativeAi has no position or query dimension).",
     {
       days: daysParam(28),
       dimensions: z.array(z.enum(["query", "page", "country", "device", "date", "searchAppearance"])).min(1).max(5).default(["query"]).describe("Dimensions to group by"),
@@ -430,11 +432,12 @@ function registerTools(server: McpServer): void {
       order_by: z.enum(["clicks", "impressions", "ctr", "position"]).default("clicks").describe("Sort field"),
       order_direction: z.enum(["ascending", "descending"]).default("descending").describe("Sort direction"),
       site_url: SITE_URL_PARAM,
-      search_type: z.enum(["web", "image", "video", "news", "discover", "googleNews"]).optional().describe("Filter by GSC search surface. Defaults to web. Use 'image' to query Google Images data."),
+      search_type: z.enum(["web", "webMultimodal", "image", "video", "news", "discover", "googleNews"]).optional().describe("Search surface. Defaults to web. Use webMultimodal for Lens/Circle to Search or image for Google Images."),
+      scope: z.enum(["overall", "generativeAi"]).default("overall").describe("overall (default) or generativeAi (AI Overviews/AI Mode/Discover AI; web, webMultimodal or discover only; no query/position)."),
     },
-    async ({ days, dimensions, filters, row_limit, order_by, order_direction, site_url, search_type }) => {
-      const results = await advancedSearchAnalytics(days, dimensions, filters, row_limit, order_by, order_direction, site_url, search_type);
-      const wrapped = withMeta(results, "advanced_search_analytics", { days, dimensions, filters, row_limit, order_by, search_type });
+    async ({ days, dimensions, filters, row_limit, order_by, order_direction, site_url, search_type, scope }) => {
+      const results = await advancedSearchAnalytics(days, dimensions, filters, row_limit, order_by, order_direction, site_url, search_type, scope);
+      const wrapped = withMeta(results, "advanced_search_analytics", { days, dimensions, filters, row_limit, order_by, search_type, scope });
       return structured(wrapped);
     }
   );
@@ -559,7 +562,7 @@ function registerTools(server: McpServer): void {
   // 21. List Properties (multi-property discovery)
   tool(
     "list_properties",
-    "List every Search Console property this account can access, with permission level, type (domain or URL-prefix) and which one is the default. Call it first when you have not been given an exact property string, then pass a siteUrl from the result unchanged as site_url.",
+    "List every Search Console property this account can access, with permission level, type (domain, url-prefix or platform) and default. Pass a siteUrl unchanged as site_url. URL Inspection, sitemaps and image_page_audit do not apply to platform properties.",
     {},
     async () => {
       const results = await listProperties();
@@ -568,7 +571,7 @@ function registerTools(server: McpServer): void {
         "list_properties",
         {},
         "Google Search Console API (sites.list, live data)",
-        "This is the definitive list of properties the authenticated credential can access. Use these exact siteUrl strings as the site_url parameter on other tools; do not guess or reformat them. A property with canAnalyse false cannot return Search Analytics data."
+        "This is the definitive list of properties the authenticated credential can access (domain, URL-prefix, and platform properties such as sc-creator-profile:). Use these exact siteUrl strings as the site_url parameter on other tools; do not guess or reformat them. A property with canAnalyse false cannot return Search Analytics data. URL Inspection, sitemaps, and image_page_audit do not apply to platform properties."
       );
       return structured(wrapped);
     }
@@ -584,8 +587,8 @@ function registerTools(server: McpServer): void {
         .trim()
         .min(1)
         .max(2048)
-        .regex(PROPERTY_PATTERN, "Must look like sc-domain:example.com or https://www.example.com/")
-        .describe("The property to make this user's default, exactly as list_properties reports it (e.g. sc-domain:example.com or https://www.example.com/)"),
+        .regex(PROPERTY_PATTERN, "Must look like sc-domain:example.com, https://www.example.com/, or sc-creator-profile:...")
+        .describe("Property to save as default, exactly as list_properties reports it (sc-domain:, https://, or sc-creator-profile:)"),
     },
     async ({ site_url }) => {
       const ctx = getUserContext();
@@ -842,7 +845,31 @@ function registerTools(server: McpServer): void {
     }
   );
 
-  // 28. Generative AI Conversation Queries
+  // 28. Generative AI Performance
+  tool(
+    "genai_performance",
+    "AI Overviews, AI Mode and Discover AI performance (scope=generativeAi) alongside overall totals, with AI share of impressions and clicks. Data starts 2026-05-18; no position or query dimension (use genai_conversation_queries for query traces).",
+    {
+      days: daysParam(28),
+      search_type: z.enum(["web", "webMultimodal", "discover"]).default("web").describe("Search surface"),
+      dimension: z.enum(["page", "country", "device", "date"]).default("page").describe("Dimension to group by"),
+      row_limit: rowLimitParam(50),
+      site_url: SITE_URL_PARAM,
+    },
+    async ({ days, search_type, dimension, row_limit, site_url }) => {
+      const property = resolveSiteUrl(site_url);
+      const results = await genaiPerformance(days, search_type, dimension, row_limit, property);
+      const wrapped = withMeta(
+        results,
+        "genai_performance",
+        { days, search_type, dimension, row_limit, site_url: property },
+        "Google Search Console API (searchanalytics.query, scope=generativeAi)"
+      );
+      return structured(wrapped);
+    }
+  );
+
+  // 29. Generative AI Conversation Queries
   tool(
     "genai_conversation_queries",
     "Find AI-conversation traces in your query data: bare replies to Google's AI ('yes', 'go on'), 'what about X' follow-ups, conversational questions, AI-visibility tracker probes and whole agent prompts logged as queries. Google folds AI Mode and AI Overviews into web search and counts each follow-up as a query, so these carry real impressions and clicks. Returns seven buckets with landing pages, plus a monthly timeline. Treat the probe and harness buckets as machine traffic, not demand.",

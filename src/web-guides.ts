@@ -411,17 +411,38 @@ const BUCKETS: [string, string, string][] = [
 
 function aiModePage(info: SiteInfo): string {
   const group = TOOL_GROUPS.find((g) => g.path === "/ai-mode-queries")!;
+  const genaiPerf = group.tools.find((t) => t.name === "genai_performance")!;
   const genai = group.tools.find((t) => t.name === "genai_conversation_queries")!;
-  const account = group.tools.filter((t) => t.name !== "genai_conversation_queries");
+  const account = group.tools.filter(
+    (t) => t.name !== "genai_conversation_queries" && t.name !== "genai_performance"
+  );
   const ex = EXAMPLES["/ai-mode-queries"];
   const bucketRows = BUCKETS
     .map(([name, what, shape]) => `<tr><td><code>${esc(name)}</code></td><td>${esc(what)}</td><td>${shape}</td></tr>`)
     .join("");
 
   const bodyHtml = `
+  <h2>AI-feature totals in the Search Console API</h2>
+  <p>As of 9 December 2026, Google's Search Console API exposes a
+     <code>scope=generativeAi</code> filter covering AI Overviews, AI Mode and Discover AI
+     features (<a href="https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms" rel="noopener">Google
+     Search Central blog</a>, checked ${esc(humanDate("2026-12-11"))}). It reports clicks,
+     impressions and CTR from 18 May 2026 onward for the <code>web</code>,
+     <code>webMultimodal</code> and <code>discover</code> search types, grouped by page,
+     country, device or date — with no <code>position</code> and no <code>query</code>
+     dimension.</p>
+  <p><span class="tool-name">genai_performance</span> queries <code>scope=generativeAi</code>
+     alongside <code>scope=overall</code> for the same range and dimension so you get AI
+     clicks, impressions, CTR and share of total in one call.
+     <span class="tool-name">advanced_search_analytics</span> also exposes
+     <code>scope</code> and <code>webMultimodal</code> for custom cuts.</p>
+  ${paramsTable(genaiPerf)}
+
   <h2>Why AI conversations show up as queries</h2>
-  <p>Google reports traffic from AI Overviews and AI Mode in the Performance report,
-     inside the <strong>Web</strong> search type, alongside ordinary results
+  <p>Because <code>scope=generativeAi</code> has no query dimension, query-level evidence
+     still comes from regular web search data. Google reports traffic from AI Overviews and
+     AI Mode in the Performance report, inside the <strong>Web</strong> search type,
+     alongside ordinary results
      (<a href="https://developers.google.com/search/docs/appearance/ai-features" rel="noopener">Google
      Search Central</a>). And when someone asks a follow-up question in AI Mode, Google treats
      it as a new query, crediting the impressions, position and clicks of the follow-up to
@@ -453,10 +474,13 @@ function aiModePage(info: SiteInfo): string {
 
   <h2>What it cannot see</h2>
   <ul>
-    <li>Google excludes anonymised (rare) queries, so every number is a floor, not a
-        total.</li>
-    <li>AI Overviews and AI Mode cannot be told apart at query level; both fold into the
-        web search type.</li>
+    <li><code>scope=generativeAi</code> (<span class="tool-name">genai_performance</span>)
+        reports clicks, impressions and CTR from 18 May 2026 onward, but has no
+        <code>position</code> and no <code>query</code> dimension, and does not separate
+        AI Overviews from AI Mode.</li>
+    <li>For query-level analysis (<span class="tool-name">genai_conversation_queries</span>),
+        Google excludes anonymised (rare) queries, so every query count is a floor, not a
+        total, and AI Overviews and AI Mode cannot be told apart at query level.</li>
     <li>Classification reads the shape of a query, not intent. A phrase that looks
         conversational can be typed deliberately, so treat single rows as evidence rather
         than statistics.</li>
@@ -560,7 +584,7 @@ npm ci && npm run build</code></pre></li>
     info,
     path: "/self-host",
     title: "Self-host the Google Search Console MCP server (open source)",
-    description: "Run the same 32 tools yourself: locally over stdio with your own Google " +
+    description: "Run the same 33 tools yourself: locally over stdio with your own Google " +
       "OAuth client, or as your own remote server with per-user sign-in. Apache 2.0.",
     kicker: "Open source",
     h1: "Self-host the Google Search Console MCP server",
@@ -650,11 +674,11 @@ function toolsPage(info: SiteInfo): string {
   return guidePage({
     info,
     path: "/tools",
-    title: "All 32 Google Search Console MCP tools, with views, limits and real output",
+    title: "All 33 Google Search Console MCP tools, with views, limits and real output",
     description: "Every tool in the Search Console MCP server on one page: what each does, " +
       "which draw an interactive view, input limits, error behaviour and real output.",
     kicker: "Reference",
-    h1: "All 32 tools",
+    h1: "All 33 tools",
     ledeHtml: "What each tool does, grouped by the job you would reach for it to do, " +
       "followed by how results are shown, what they carry, where the limits are, and " +
       "real output from the hosted instance.",
@@ -840,7 +864,7 @@ export function llmsTxt(info: SiteInfo): string {
     "",
     "> A hosted, open-source remote MCP server that connects Google Search Console to " +
       "Claude and other MCP clients. Read-only (webmasters.readonly), every property from " +
-      "one connection, and 32 tools that return diagnoses with provenance rather than raw " +
+      "one connection, and 33 tools that return diagnoses with provenance rather than raw " +
       "rows. Free to use; Apache 2.0.",
     "",
     `MCP endpoint: ${info.publicUrl}/mcp (Streamable HTTP, MCP OAuth with dynamic client registration and PKCE).`,
@@ -853,7 +877,7 @@ export function llmsTxt(info: SiteInfo): string {
     `- [Self-host it](${base}${markdownPathFor("/self-host")}): run locally over stdio or as your own remote server`,
     "",
     "## Tools",
-    `- [All 32 tools](${base}${markdownPathFor("/tools")}): every tool on one page, which ones draw an interactive view, input limits, error behaviour, real output`,
+    `- [All 33 tools](${base}${markdownPathFor("/tools")}): every tool on one page, which ones draw an interactive view, input limits, error behaviour, real output`,
     ...TOOL_GROUPS.map((g) => `- [${g.title}](${base}${markdownPathFor(g.path)}): ${g.tools.map((t) => t.name).join(", ")}`),
     `- Not available on the hosted instance (need write access): ${WRITE_TOOLS.join(", ")}`,
     "",
