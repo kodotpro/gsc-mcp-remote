@@ -288,10 +288,11 @@ export function landingPage(info: SiteInfo): string {
   <h2 id="connecting">Connecting</h2>
   ${connect}
 
-  <h2 id="tools">32 tools, grouped by job</h2>
+  <h2 id="tools">33 tools, grouped by job</h2>
   <p>Each tool takes the property as a parameter, so one connection covers every
-     site in your account. Thirty run on a hosted instance; the two that write to
-     Google need a <a href="/self-host">self-hosted install</a>.</p>
+     property in your account (domain, URL-prefix and platform). Thirty-one run on
+     a hosted instance; the two that write to Google need a
+     <a href="/self-host">self-hosted install</a>.</p>
   <div class="grid grid-3">
     ${groupCards}
   </div>
@@ -323,8 +324,8 @@ export function landingPage(info: SiteInfo): string {
 </div>`;
 
   const description =
-    "Connect Google Search Console to Claude by URL: 32 tools for quick wins, " +
-    "traffic drops and AI Mode queries across every property. Read-only, free.";
+    "Connect Google Search Console to Claude by URL: 33 tools for quick wins, " +
+    "traffic drops and AI Overview/AI Mode performance across every property. Read-only, free.";
 
   // The FAQ and its FAQPage markup live on /faq now, with the questions.
   const website = {

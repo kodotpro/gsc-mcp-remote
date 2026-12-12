@@ -1,4 +1,10 @@
-import { fetchAllRows, getDateRange, SearchAnalyticsRow } from "../analytics.js";
+import {
+  fetchAllRows,
+  getDateRange,
+  SearchAnalyticsRow,
+  SearchAnalyticsScope,
+  SearchAnalyticsType,
+} from "../analytics.js";
 
 interface Filter {
   dimension: string;
@@ -6,19 +12,25 @@ interface Filter {
   expression: string;
 }
 
+interface AdvancedSearchRow {
+  keys: string[];
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position?: number;
+}
+
 interface AdvancedSearchResult {
-  rows: Array<{
-    keys: string[];
-    clicks: number;
-    impressions: number;
-    ctr: number;
-    position: number;
-  }>;
+  rows: AdvancedSearchRow[];
   totalRows: number;
   dimensions: string[];
   period: { startDate: string; endDate: string };
   filtersApplied: Filter[];
+  searchType: string;
+  scope: SearchAnalyticsScope;
 }
+
+const GENAI_SUPPORTED_TYPES = new Set<SearchAnalyticsType>(["web", "webMultimodal", "discover"]);
 
 export async function advancedSearchAnalytics(
   days: number = 28,
@@ -28,8 +40,30 @@ export async function advancedSearchAnalytics(
   orderBy: string = "clicks",
   orderDirection: string = "descending",
   siteUrl?: string,
-  searchType?: "web" | "image" | "video" | "news" | "discover" | "googleNews"
-): Promise<AdvancedSearchResult & { searchType: string }> {
+  searchType?: SearchAnalyticsType,
+  scope?: SearchAnalyticsScope
+): Promise<AdvancedSearchResult> {
+  const effectiveSearchType: SearchAnalyticsType = searchType || "web";
+  const effectiveScope: SearchAnalyticsScope = scope || "overall";
+
+  if (effectiveScope === "generativeAi") {
+    if (!GENAI_SUPPORTED_TYPES.has(effectiveSearchType)) {
+      throw new Error(
+        `scope="generativeAi" is only supported when search_type is "web", "webMultimodal", or "discover" (got "${effectiveSearchType}").`
+      );
+    }
+    if (dimensions.includes("query") || filters.some((f) => f.dimension === "query")) {
+      throw new Error(
+        `scope="generativeAi" does not support the "query" dimension or query filters. Use page, country, device, or date instead (or genai_conversation_queries for query-level AI traces).`
+      );
+    }
+    if (orderBy === "position") {
+      throw new Error(
+        `scope="generativeAi" does not return position data, so order_by="position" is not valid. Use clicks, impressions, or ctr.`
+      );
+    }
+  }
+
   const { startDate, endDate } = getDateRange(days);
 
   // Build dimension filter groups from user-provided filters
@@ -50,6 +84,7 @@ export async function advancedSearchAnalytics(
       dimensions,
       dimensionFilterGroups,
       type: searchType,
+      scope,
     },
     siteUrl
   );
@@ -66,17 +101,23 @@ export async function advancedSearchAnalytics(
   const limited = rows.slice(0, Math.min(rowLimit, 500));
 
   return {
-    rows: limited.map((r) => ({
-      keys: r.keys,
-      clicks: r.clicks,
-      impressions: r.impressions,
-      ctr: Math.round(r.ctr * 10000) / 100,
-      position: Math.round(r.position * 10) / 10,
-    })),
+    rows: limited.map((r) => {
+      const base: AdvancedSearchRow = {
+        keys: r.keys,
+        clicks: r.clicks,
+        impressions: r.impressions,
+        ctr: Math.round(r.ctr * 10000) / 100,
+      };
+      if (effectiveScope !== "generativeAi" && r.hasPosition !== false) {
+        base.position = Math.round(r.position * 10) / 10;
+      }
+      return base;
+    }),
     totalRows: rows.length,
     dimensions,
     period: { startDate, endDate },
     filtersApplied: filters,
-    searchType: searchType || "web",
+    searchType: effectiveSearchType,
+    scope: effectiveScope,
   };
 }

@@ -1,6 +1,26 @@
+import type { searchconsole_v1 } from "googleapis";
 import { getSearchConsoleClient, resolveSiteUrl } from "./auth.js";
 import { googleFetchLimiter } from "./concurrency.js";
 import { withGoogleRetry } from "./google-errors.js";
+
+export type SearchAnalyticsType =
+  | "web"
+  | "webMultimodal"
+  | "image"
+  | "video"
+  | "news"
+  | "discover"
+  | "googleNews";
+
+export type SearchAnalyticsScope = "overall" | "generativeAi";
+
+/**
+ * googleapis 191 does not yet declare `scope` on Schema$SearchAnalyticsQueryRequest;
+ * the field passes through at runtime.
+ */
+type SearchAnalyticsQueryRequestBody = searchconsole_v1.Schema$SearchAnalyticsQueryRequest & {
+  scope?: SearchAnalyticsScope;
+};
 
 export interface SearchAnalyticsRow {
   keys: string[];
@@ -8,6 +28,8 @@ export interface SearchAnalyticsRow {
   impressions: number;
   ctr: number;
   position: number;
+  /** False when the API omitted `position` (e.g. `scope: "generativeAi"`). */
+  hasPosition?: boolean;
 }
 
 export interface QueryParams {
@@ -22,9 +44,12 @@ export interface QueryParams {
     }>;
   }>;
   rowLimit?: number;
-  // GSC Search Analytics `type` filter. Values: web (default), image, video,
-  // news, discover, googleNews. Added in v2.3 to unlock image-search data.
-  type?: "web" | "image" | "video" | "news" | "discover" | "googleNews";
+  // GSC Search Analytics `type` filter. Values: web (default), webMultimodal,
+  // image, video, news, discover, googleNews.
+  type?: SearchAnalyticsType;
+  // GSC Search Analytics `scope` filter: overall (default) or generativeAi
+  // (AI Overviews, AI Mode, Discover AI features only).
+  scope?: SearchAnalyticsScope;
   /** Hard ceiling on accumulated rows; defaults to MAX_TOTAL_ROWS. */
   maxTotalRows?: number;
 }
@@ -121,20 +146,22 @@ export async function fetchRows(params: QueryParams, siteUrlOverride?: string): 
     // call, including generate_report's six parallel sub-tools.
     // The retry wraps the limiter, not the other way round: a call waiting out
     // its backoff must not sit on a permit other tenants could be using.
+    const requestBody: SearchAnalyticsQueryRequestBody = {
+      startDate: params.startDate,
+      endDate: params.endDate,
+      dimensions: params.dimensions,
+      dimensionFilterGroups: params.dimensionFilterGroups,
+      rowLimit: pageSize,
+      startRow,
+      dataState: "all",
+      // Pass through the type and scope filters when provided. Both default
+      // server-side (`web` and `overall`) when omitted, matching prior behaviour.
+      ...(params.type ? { type: params.type } : {}),
+      ...(params.scope ? { scope: params.scope } : {}),
+    };
     const response = await withGoogleRetry(() => googleFetchLimiter(() => client.searchanalytics.query({
       siteUrl,
-      requestBody: {
-        startDate: params.startDate,
-        endDate: params.endDate,
-        dimensions: params.dimensions,
-        dimensionFilterGroups: params.dimensionFilterGroups,
-        rowLimit: pageSize,
-        startRow,
-        dataState: "all",
-        // Pass through the type filter when provided. Defaults server-side to
-        // `web` when omitted, matching prior behaviour.
-        ...(params.type ? { type: params.type } : {}),
-      },
+      requestBody,
     })));
 
     const rows = response.data.rows;
@@ -147,6 +174,7 @@ export async function fetchRows(params: QueryParams, siteUrlOverride?: string): 
         impressions: row.impressions || 0,
         ctr: row.ctr || 0,
         position: row.position || 0,
+        hasPosition: typeof row.position === "number",
       });
     }
 

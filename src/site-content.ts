@@ -26,7 +26,7 @@ export { SERVER_VERSION };
 export const PRODUCT_NAME = "Google Search Console MCP Server - by k-o.pro (remote)";
 
 /** Bump when page content changes. Feeds dateModified and the sitemap's lastmod. */
-export const SITE_UPDATED = "2026-11-10";
+export const SITE_UPDATED = "2026-12-11";
 
 /** "13 October 2026", for prose. */
 export function humanDate(iso: string): string {
@@ -80,7 +80,7 @@ export interface GuideLink {
 export const GUIDES: GuideLink[] = [
   { path: "/claude", label: "Connect to Claude" },
   { path: "/claude-code", label: "Use it in Claude Code" },
-  { path: "/tools", label: "All 32 tools" },
+  { path: "/tools", label: "All 33 tools" },
   { path: "/tools/opportunities", label: "Find opportunities" },
   { path: "/tools/diagnostics", label: "Diagnose drops" },
   { path: "/tools/lookups", label: "Look things up" },
@@ -97,9 +97,9 @@ export const GUIDES: GuideLink[] = [
  * the oldest when adding one.
  */
 export const WHATS_NEW: { version: string; html: string }[] = [
+  { version: "3.12.0", html: "New <span class=\"tool-name\">genai_performance</span> tool and <code>scope=generativeAi</code> / <code>webMultimodal</code> support on <span class=\"tool-name\">advanced_search_analytics</span>, plus platform properties (<code>sc-creator-profile:</code>) in <span class=\"tool-name\">list_properties</span> and <span class=\"tool-name\">set_default_property</span>." },
   { version: "3.11.0", html: "Ten tools draw their result as cards and sortable tables in clients that support MCP Apps, and every analysis tool returns a typed result as well as text." },
   { version: "3.10.0", html: "The tool list costs a client half as much context, every input is bounded, and a failure on Google's side is retried and then explained in plain words." },
-  { version: "3.9.0", html: "Fixes from a security audit: private data files, a vault key that fails closed, per-message rate limits, and a bounded <span class=\"tool-name\">image_page_audit</span>." },
 ];
 
 // -- tools --------------------------------------------------------------------
@@ -133,10 +133,10 @@ export interface ToolGroup {
 /** Every property-scoped tool also takes site_url; the pages say so once rather than per row. */
 export const SITE_URL_NOTE =
   "Every tool that reads a property also takes <code>site_url</code>, so one connection " +
-  "covers every property your Google account can see. Ask for " +
-  "<span class=\"tool-name\">list_properties</span> to get the exact strings: " +
-  "<code>sc-domain:example.com</code> and <code>https://example.com/</code> are different " +
-  "properties with different data.";
+  "covers every property your Google account can see (domain, URL-prefix and platform " +
+  "properties). Ask for <span class=\"tool-name\">list_properties</span> to get the exact " +
+  "strings: <code>sc-domain:example.com</code> and <code>https://example.com/</code> are " +
+  "different properties with different data.";
 
 export const TOOL_GROUPS: ToolGroup[] = [
   {
@@ -283,8 +283,9 @@ export const TOOL_GROUPS: ToolGroup[] = [
         ask: "Clicks by country for pages containing /pricing, mobile only, last 90 days.",
         detailHtml: "The raw Search Analytics query, for anything the other tools do not cover: " +
           "any mix of <code>query</code>, <code>page</code>, <code>country</code>, " +
-          "<code>device</code> and <code>date</code>, filters with regex, and every search type " +
-          "Google exposes.",
+          "<code>device</code> and <code>date</code>, filters with regex, every search type " +
+          "Google exposes (including <code>webMultimodal</code>), and <code>scope</code> " +
+          "(<code>overall</code> or <code>generativeAi</code>).",
         params: [
           { name: "days", value: "28" },
           { name: "dimensions", value: "[\"query\"]" },
@@ -292,7 +293,8 @@ export const TOOL_GROUPS: ToolGroup[] = [
           { name: "row_limit", value: "100", noteHtml: "maximum 500" },
           { name: "order_by", value: "clicks" },
           { name: "order_direction", value: "descending" },
-          { name: "search_type", value: "web", noteHtml: "or <code>image</code>, <code>video</code>, <code>news</code>, <code>discover</code>, <code>googleNews</code>" },
+          { name: "search_type", value: "web", noteHtml: "or <code>webMultimodal</code>, <code>image</code>, <code>video</code>, <code>news</code>, <code>discover</code>, <code>googleNews</code>" },
+          { name: "scope", value: "overall", noteHtml: "or <code>generativeAi</code> (<code>web</code>, <code>webMultimodal</code> or <code>discover</code> only; no query or position)" },
         ],
       },
       {
@@ -346,8 +348,8 @@ export const TOOL_GROUPS: ToolGroup[] = [
         name: "list_properties",
         what: "Every property this account can reach, with permission level",
         ask: "List my Search Console properties.",
-        detailHtml: "Every property your Google account can access, with its type (domain or " +
-          "URL-prefix) and your permission level. Start here.",
+        detailHtml: "Every property your Google account can access, with its type (domain, " +
+          "URL-prefix or platform) and your permission level. Start here.",
         params: [],
       },
       {
@@ -471,6 +473,21 @@ export const TOOL_GROUPS: ToolGroup[] = [
     blurbHtml: "The newer surface, plus the controls over your own data.",
     path: "/ai-mode-queries",
     tools: [
+      {
+        name: "genai_performance",
+        what: "AI Overviews, AI Mode and Discover AI clicks, impressions and share of total",
+        ask: "How many clicks did AI Overviews and AI Mode send me last month, by page?",
+        detailHtml: "Queries Search Console's <code>scope=generativeAi</code> alongside " +
+          "overall totals for the same period and dimension, returning AI clicks, impressions, " +
+          "CTR, and AI share of impressions and clicks. Data starts 18 May 2026; no position " +
+          "or query dimension.",
+        params: [
+          { name: "days", value: "28" },
+          { name: "search_type", value: "web", noteHtml: "or <code>webMultimodal</code>, <code>discover</code>" },
+          { name: "dimension", value: "page", noteHtml: "or <code>country</code>, <code>device</code>, <code>date</code>" },
+          { name: "row_limit", value: "50", noteHtml: "maximum 500" },
+        ],
+      },
       {
         name: "genai_conversation_queries",
         what: "AI-conversation exhaust hiding in ordinary query data",
@@ -766,7 +783,8 @@ export const FAQ: [string, string][] = [
   [
     "Does it work across all my properties?",
     "Yes — that is the main reason it exists. Every property-scoped tool takes " +
-    "the property as a parameter, so one connection covers your whole account. " +
+    "the property as a parameter, so one connection covers your whole account " +
+    "(domain, URL-prefix and platform properties). " +
     "You never edit a config file and restart to look at a different site.",
   ],
   [
@@ -817,13 +835,13 @@ export const COMPARISON: [string, string][] = [
   ["Is your Search Console data stored?",
     "No. It is fetched live for each question and passed back to your client."],
   ["What do the tools return?",
-    "Diagnoses with provenance: every answer names the property, the parameters and the date range. 32 tools; 30 run on the hosted instance."],
+    "Diagnoses with provenance: every answer names the property, the parameters and the date range. 33 tools; 31 run on the hosted instance."],
   ["Does it show results visually?",
     "Ten tools render cards and sortable tables in clients that support MCP Apps; every client gets the same data as text. See <a href=\"/tools\">all tools</a>."],
   ["Does it cover Google Images?",
     "Yes, eight tools on the <code>type=image</code> search type, including an on-page image audit."],
   ["Can it find AI Mode and AI Overview queries?",
-    "It finds queries shaped like AI conversations and sorts them into seven buckets. See <a href=\"/ai-mode-queries\">AI Mode queries</a>."],
+    "Two tools cover AI features: <span class=\"tool-name\">genai_performance</span> reads Search Console's <code>scope=generativeAi</code> for AI clicks, impressions, CTR and share (from 18 May 2026; no query dimension), and <span class=\"tool-name\">genai_conversation_queries</span> finds queries shaped like AI conversations and sorts them into seven buckets. See <a href=\"/ai-mode-queries\">AI Mode queries</a>."],
   ["Price and licence",
     "The hosted instance is free. The code is Apache 2.0 and public on GitHub."],
 ];
