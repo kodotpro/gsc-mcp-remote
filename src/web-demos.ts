@@ -19,7 +19,7 @@ const SAMPLE_PROPERTY = "sc-domain:example.com";
 const CAPTION_SUFFIX = "Sample data, drawn to show the layout.";
 
 function frame(title: string, sub: string, inner: string, caption: string, property: string | null = SAMPLE_PROPERTY): string {
-  return `<figure class="demo st">
+  return `<figure class="demo">
   <div class="demo-frame">
     <p class="demo-eyebrow">Search Console${property ? ` &middot; ${esc(property)}` : ""}</p>
     <p class="demo-title">${esc(title)}</p>
@@ -131,7 +131,7 @@ export function demoAlerts(): string {
  * HTML, so the words in it are text a reader can select and a crawler can read.
  */
 export function flowDiagram(): string {
-  return `<div class="flow st" role="group" aria-label="How a question travels">
+  return `<div class="flow" role="group" aria-label="How a question travels">
   <div class="flow-node">
     <span class="k">1 &middot; You</span>
     <h3>Your Claude client</h3>

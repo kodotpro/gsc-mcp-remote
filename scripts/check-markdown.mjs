@@ -209,7 +209,7 @@ for (const page of PUBLIC_PAGES) {
     `${mainMentions} occurrences`);
   // /llms.txt only helps if something points to it: an agent fetches it when it
   // is linked, not by guessing. The footer is on every page.
-  check(`${page.path}: links /llms.txt`, html.includes('<a href="/llms.txt">'));
+  check(`${page.path}: links /llms.txt`, /<a [^>]*href="\/llms\.txt"/.test(html));
   // Claude Code's WebFetch reads the first 100,000 characters of a response.
   check(`${page.path}: the whole page is well inside a fetcher's 100,000-character budget`, html.length < 100_000, `${html.length}`);
   check(`${page.path}: its content starts before 40,000 characters`, html.indexOf("<main>") < 40_000, `${html.indexOf("<main>")}`);

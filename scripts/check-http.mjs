@@ -456,8 +456,8 @@ try {
 
   // -- motion ----------------------------------------------------------------------
   // k-o.pro's animations, in CSS only. Two properties matter more than how they
-  // look: nothing may be left invisible for someone who asked for less motion or
-  // whose browser lacks scroll-driven animation, and the values are k-o.pro's.
+  // look: nothing may be left invisible for someone who asked for less motion,
+  // and the values are k-o.pro's. Only the hero enters; nothing waits for scroll.
   {
     const css = rootBody.match(/<style>([\s\S]*?)<\/style>/)[1];
     const start = css.indexOf("@media (prefers-reduced-motion:no-preference){");
@@ -468,24 +468,24 @@ try {
     }
     const inside = css.slice(start, end);
     const outside = css.slice(0, start) + css.slice(end);
-    check("the motion rules exist", start > 0 && /@keyframes hw/.test(inside) && /@keyframes st/.test(inside));
+    check("the motion rules exist", start > 0 && /@keyframes hw/.test(inside) && /@keyframes drift/.test(inside));
     check("nothing outside the no-preference block hides or animates content",
       !/opacity:0/.test(outside) && !/@keyframes/.test(outside) && !/[^-]animation:/.test(outside) && !/filter:blur/.test(outside.replace(/backdrop-filter:blur/g, "")),
       (outside.match(/opacity:0|@keyframes \w+|[^-]animation:[^;}]+/g) ?? []).join(" | "));
-    check("the scroll reveal is behind @supports, so a browser without it shows the content",
-      /@supports \(animation-timeline:view\(\)\)\{[^@]*\.st\{/.test(inside) && !/\.st\{[^}]*opacity:0/.test(inside.replace(/@supports[\s\S]*$/, "")));
+    check("nothing is revealed on scroll, so a fetcher or a capture sees the whole page",
+      !/animation-timeline/.test(css) && !/class="[^"]*\bst\b/.test(rootBody));
     for (const [what, rule] of [
       ["headline words", ".95s cubic-bezier(.2,.7,.2,1) both hw"],
       ["the 42ms stagger", "calc(var(--i,0) * 42ms + .12s)"],
       ["the underline draw", "1.1s cubic-bezier(.2,.7,.2,1) 1.15s forwards mark"],
       ["the hero fade", ".9s cubic-bezier(.2,.7,.2,1) both fade"],
       ["the status ping", "2.4s ease-out infinite ping"],
-      ["the reveal's start state", "0%{opacity:0;filter:blur(6px);transform:translateY(32px)}"],
+      ["the panel glow's drift", "var(--gan) var(--gt) ease-in-out infinite alternate"],
     ]) check(`${what} use k-o.pro's own timing`, css.includes(rule), rule);
     check("the card lift and the link underline match k-o.pro's hover",
       css.includes(".lift:hover{transform:translateY(-4px);box-shadow:0 28px 56px -32px #14141261}") && css.includes("background-size .5s cubic-bezier(.2,.7,.2,1)"));
     check("the headline is still ordinary words: one span per word, spaces between them",
-      /<h1><span class="hw" style="--i:0">Google<\/span> <span class="hw" style="--i:1">Search<\/span> /.test(rootBody));
+      /<h1 class="display-home"><span class="hw" style="--i:0">Google<\/span> <span class="hw" style="--i:1">Search<\/span> /.test(rootBody));
     check("pages still carry no script except data blocks", !/<script(?! type="application\/ld\+json")/.test(rootBody));
   }
 

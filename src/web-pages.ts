@@ -24,8 +24,8 @@
  */
 
 import {
-  AUTHOR, ASSETS, CHANGELOG_URL, PRODUCT_NAME, SERVER_VERSION,
-  SITE_UPDATED, TOOL_GROUPS, UPSTREAM, WHATS_NEW, humanDate, type Example, type ToolGroup,
+  ALL_TOOL_NAMES, AUTHOR, ASSETS, CHANGELOG_URL, PRODUCT_NAME, SERVER_VERSION,
+  SITE_UPDATED, TOOL_GROUPS, UPSTREAM, WHATS_NEW, WRITE_TOOLS, humanDate, type Example, type ToolGroup,
 } from "./site-content.js";
 import { canonicalBase, esc, shell, markdownPathFor } from "./web-theme.js";
 import { demoQuickWins, demoSnapshot, demoTrafficDrops, flowDiagram } from "./web-demos.js";
@@ -62,9 +62,8 @@ export function claudeInstallUrl(mcpUrl: string): string {
   return `https://claude.ai/customize/connectors?${params.toString()}`;
 }
 
-export const SPARK =
-  `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">` +
-  `<path d="M12 2l2.2 6.2L20.5 10l-6.3 1.8L12 18l-2.2-6.2L3.5 10l6.3-1.8L12 2Z"/></svg>`;
+/** The text arrow that ends a primary action; it nudges right on hover (.arw). */
+export const ARROW = `<span class="arw" aria-hidden="true">&rarr;</span>`;
 
 // -- pieces shared with the guide pages --------------------------------------
 
@@ -83,9 +82,9 @@ export function productH1(): string {
   // heading still reads as ordinary words to anything that does not animate.
   const words = (text: string, from: number): string =>
     text.split(" ").map((w, i) => `<span class="hw" style="--i:${from + i}">${esc(w)}</span>`).join(" ");
-  if (cut < 0) return `<h1>${words(PRODUCT_NAME, 0)}</h1>`;
+  if (cut < 0) return `<h1 class="display-home">${words(PRODUCT_NAME, 0)}</h1>`;
   const head = PRODUCT_NAME.slice(0, cut);
-  return `<h1>${words(head, 0)} <span class="h1-sub fade">${esc(PRODUCT_NAME.slice(cut + 1))}</span></h1>`;
+  return `<h1 class="display-home">${words(head, 0)} <span class="h1-sub fade">${esc(PRODUCT_NAME.slice(cut + 1))}</span></h1>`;
 }
 
 export function toolTable(group: ToolGroup): string {
@@ -177,53 +176,64 @@ export function landingPage(info: SiteInfo): string {
 
   const heroCta = info.perUserSignIn
     ? `<div class="cta-row fade" style="--d:2">
-      <a class="btn glass-brand" href="${esc(installUrl)}" rel="noopener">${SPARK}Add to Claude</a>
-      <a class="btn btn-ghost" href="#connecting">Other clients</a>
+      <a class="btn btn-ink" href="${esc(installUrl)}" rel="noopener">Add to Claude ${ARROW}</a>
+      <a class="btn btn-line" href="#connecting">Other clients</a>
     </div>
-    <p class="note fade" style="--d:3">No Google Cloud project, no API keys, nothing to install.
-       You confirm the URL in claude.ai, then sign in with Google.</p>`
+    <p class="note fade" style="--d:3">No Google Cloud project, no API keys, nothing to install.</p>`
     : "";
 
   const connect = info.perUserSignIn
-    ? `<div class="step st">
-    <h3>claude.ai and Claude Desktop</h3>
-    <p>One click adds it with the details filled in. claude.ai asks you to
-       confirm the address before anything connects.</p>
-    <div class="cta-row">
-      <a class="btn glass-brand" href="${esc(installUrl)}" rel="noopener">${SPARK}Add to Claude</a>
+    ? `<div class="ways">
+    <div class="way">
+      <span class="num">01</span>
+      <h3>claude.ai and Claude Desktop</h3>
+      <p>One click adds it with the details filled in. claude.ai asks you to
+         confirm the address before anything connects.</p>
+      <p class="note">By hand: <strong>Settings &rarr; Connectors &rarr; Add custom
+         connector</strong>, and paste <code>${esc(mcpUrl)}</code>. The
+         <a href="/claude">Claude setup guide</a> covers sign-in and troubleshooting.</p>
+      <a class="btn btn-ac" href="${esc(installUrl)}" rel="noopener">Add to Claude ${ARROW}</a>
     </div>
-    <p class="note">By hand: <strong>Settings &rarr; Connectors &rarr; Add custom
-       connector</strong>, and paste <code>${esc(mcpUrl)}</code>. The
-       <a href="/claude">Claude setup guide</a> covers sign-in and troubleshooting.</p>
-  </div>
-  <div class="step st">
-    <h3>Claude Code</h3>
-    <pre><code>claude mcp add --transport http gsc ${esc(mcpUrl)}</code></pre>
-    <p class="note">Then run <code>/mcp</code> inside Claude Code to sign in. More in the
-       <a href="/claude-code">Claude Code guide</a>.</p>
-  </div>
-  <div class="step st">
-    <h3>Any other MCP client</h3>
-    <p>It is a standard remote MCP server over Streamable HTTP. Point the client at
-       <code>${esc(mcpUrl)}</code>.</p>
-  </div>
-  <p class="note">The first time, your browser shows two screens: this server's own
+    <div class="way">
+      <span class="num">02</span>
+      <h3>Claude Code</h3>
+      <pre><code>claude mcp add --transport http gsc ${esc(mcpUrl)}</code></pre>
+      <p class="note">Then run <code>/mcp</code> inside Claude Code to sign in. More in the
+         <a href="/claude-code">Claude Code guide</a>.</p>
+    </div>
+    <div class="way">
+      <span class="num">03</span>
+      <h3>Any other MCP client</h3>
+      <p>It is a standard remote MCP server over Streamable HTTP. Point the client at
+         <code>${esc(mcpUrl)}</code>.</p>
+    </div>
+  </div>`
+    : `<div class="ways">
+    <div class="way">
+      <h3>This instance is not open for sign-ups</h3>
+      <p>It is configured for a single operator with a shared token rather than
+         per-user Google sign-in. If you reached this page looking for the
+         software itself, the repository explains how to run your own copy.</p>
+    </div>
+  </div>`;
+
+  const connectNote = info.perUserSignIn
+    ? `<p class="note sec-foot">The first time, your browser shows two screens: this server's own
      consent page, naming the application that asked, and then Google's sign-in, asking
      for read-only Search Console access and your email address. Then ask
      <em class="ask">&ldquo;List my Search Console properties.&rdquo;</em></p>`
-    : `<div class="step">
-    <h3>This instance is not open for sign-ups</h3>
-    <p>It is configured for a single operator with a shared token rather than
-       per-user Google sign-in. If you reached this page looking for the
-       software itself, the repository explains how to run your own copy.</p>
-  </div>`;
+    : "";
 
-  const repoLine = info.repoUrl
-    ? `<p>The code that runs here is at
+  const bandBody = info.repoUrl
+    ? `The code that runs here is at
        <a href="${esc(info.repoUrl)}" rel="noopener">${esc(info.repoUrl.replace(/^https?:\/\//, ""))}</a>,
-       under Apache 2.0. Read exactly what this service does, or
-       <a href="/self-host">run your own copy</a> with your own Google credentials.</p>`
-    : `<p>The <a href="/self-host">self-hosting guide</a> covers running your own copy.</p>`;
+       under Apache 2.0. Read exactly what this service does with your account, or
+       run your own copy with your own Google credentials.`
+    : `Run your own copy with your own Google credentials. The self-hosting guide covers it.`;
+  const bandActions = `<div class="cta-row">
+      ${info.repoUrl ? `<a class="btn btn-ac" href="${esc(info.repoUrl)}" rel="noopener">View on GitHub ${ARROW}</a>` : ""}
+      <a class="btn ${info.repoUrl ? "btn-panel" : "btn-ac"}" href="/self-host">Self-host it</a>
+    </div>`;
 
   // The four questions people open with, each linked to the page that documents
   // the tools behind it.
@@ -233,20 +243,20 @@ export function landingPage(info: SiteInfo): string {
     ["Am I cannibalising myself?", "Pages competing for the same query, and which one Google actually prefers.", "/tools/diagnostics"],
     ["How is the site doing?", "Clicks, impressions, CTR and position against the previous period, for one property or all of them.", "/tools/lookups"],
   ];
-  const askCards = asks
-    .map(([q, what, path]) => `<div class="card lift st">
-      <h3>&ldquo;${esc(q)}&rdquo;</h3>
-      <p class="note">${esc(what)}</p>
-      <p class="go"><a class="cover" href="${esc(path)}">See the tools <span class="arw">&rarr;</span></a></p>
-    </div>`)
+  const askRows = asks
+    .map(([q, what, path]) => `<li><a class="row" href="${esc(path)}">
+      <span class="row-title">&ldquo;${esc(q)}&rdquo;</span>
+      <span class="row-desc">${esc(what)}</span>
+      ${ARROW}
+    </a></li>`)
     .join("\n");
 
   const groupCards = TOOL_GROUPS
-    .map((g) => `<div class="card lift st">
+    .map((g) => `<div class="card lift">
       <p class="count">${g.tools.length} tools</p>
       <h3>${esc(g.title)}</h3>
       <p class="note">${g.blurbHtml}</p>
-      <p class="go"><a class="cover" href="${esc(g.path)}">Parameters and a real example <span class="arw">&rarr;</span></a></p>
+      <p class="go"><a class="cover" href="${esc(g.path)}">Parameters and a real example ${ARROW}</a></p>
     </div>`)
     .join("\n");
 
@@ -254,53 +264,100 @@ export function landingPage(info: SiteInfo): string {
     .map((n) => `<li><span class="ver">v${esc(n.version)}</span> <span>${n.html}</span></li>`)
     .join("\n");
 
+  const label = (text: string): string =>
+    `<p class="eyebrow" data-md="skip"><span class="sq" aria-hidden="true"></span>${text}</p>`;
+
   const body = `
-<section class="hero">
-  <div class="hero-bg" aria-hidden="true"><div class="hero-grid"></div><div class="hero-glow"></div></div>
-  <div class="wrap hero-inner">
-    <span class="status fade" style="--d:-6"><span class="dot" aria-hidden="true"></span>MCP server &middot; v${esc(SERVER_VERSION)} &middot; read-only</span>
-    ${productH1()}
-    <p class="lede fade" style="--d:1">Connect Search Console to Claude and ask what your data
-       <span class="mark">actually means</span>, across every property in your account,
-       in plain English, without exporting a single CSV.</p>
-    ${heroCta}
+<section class="hero container">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow fade" style="--d:-6"><span class="dot" aria-hidden="true"></span>MCP server &middot; v${esc(SERVER_VERSION)} &middot; read-only</p>
+      ${productH1()}
+      <p class="lede fade" style="--d:1">Add one URL to Claude, sign in with Google, and ask
+         about your search data: what you almost rank for, which pages lost traffic
+         <span class="mark">and why</span>. It reads every property in your account
+         and cannot change any of them.</p>
+      ${heroCta}
+    </div>
+    <div class="fade" style="--d:2">
+      ${demoSnapshot()}
+    </div>
+  </div>
+  <ul class="stats fade" style="--d:4">
+    <li><b>${ALL_TOOL_NAMES.length + WRITE_TOOLS.length}</b> <span>tools, from quick wins to AI Mode queries</span></li>
+    <li><b>1</b> <span>Search Console permission, and it is read-only</span></li>
+    <li><b>0</b> <span>rows of your search data stored on this server</span></li>
+  </ul>
+</section>
+
+<section class="sec container" aria-labelledby="what-you-can-ask">
+  <div class="split">
+    <div class="sec-head">
+      ${label("Questions")}
+      <h2 class="h-sec" id="what-you-can-ask">What you can ask</h2>
+      <p>You ask a question instead of reading API rows. The answer comes back as a
+         diagnosis, with the property, the parameters and the date range it was
+         computed from.</p>
+    </div>
+    <ul class="rows">
+      ${askRows}
+    </ul>
   </div>
 </section>
 
-<div class="wrap page-body">
-  <h2 id="what-you-can-ask">What you can ask</h2>
-  <p>You ask questions instead of reading API rows. The answer comes back as a
-     diagnosis, with the property, the parameters and the date range it was
-     computed from.</p>
-  <div class="grid grid-2">
-    ${askCards}
+<section class="sec container" aria-labelledby="what-you-get">
+  <div class="sec-head">
+    ${label("Results")}
+    <h2 class="h-sec" id="what-you-get">What the answer looks like</h2>
+    <p>In a client that supports MCP Apps, ten tools draw their result as cards and
+       sortable tables beside the conversation. Every other client gets the same
+       result as text, and the data Claude reads is identical either way.</p>
   </div>
+  <div class="demo-pair">
+    ${demoQuickWins()}
+    ${demoTrafficDrops()}
+  </div>
+  <p class="links-row"><a href="/tools#real-answers">Real, unedited output from the hosted instance ${ARROW}</a></p>
+</section>
 
-  <h2 id="what-you-get">What the answer looks like</h2>
-  <p>In a client that supports MCP Apps, ten tools draw their result as cards and
-     sortable tables beside the conversation. Every other client gets the same
-     result as text, and the data Claude reads is identical either way.</p>
-  ${demoSnapshot()}
-  ${demoQuickWins()}
-  ${demoTrafficDrops()}
-  <p class="more"><a href="/tools#real-answers">Real, unedited output from the hosted instance <span class="arw">&rarr;</span></a></p>
+<section class="sec container" id="connecting" aria-labelledby="connecting-h">
+  <div class="glow glow-civ">
+    <div class="sec-head">
+      ${label("Setup")}
+      <h2 class="h-sec" id="connecting-h">Three ways to connect</h2>
+    </div>
+    ${connect}
+  </div>
+  ${connectNote}
+</section>
 
-  <h2 id="connecting">Connecting</h2>
-  ${connect}
-
-  <h2 id="tools">33 tools, grouped by job</h2>
-  <p>Each tool takes the property as a parameter, so one connection covers every
-     property in your account (domain, URL-prefix and platform). Thirty-one run on
-     a hosted instance; the two that write to Google need a
-     <a href="/self-host">self-hosted install</a>.</p>
+<section class="sec container" aria-labelledby="tools">
+  <div class="sec-head">
+    ${label("Tool set")}
+    <h2 class="h-sec" id="tools">${ALL_TOOL_NAMES.length + WRITE_TOOLS.length} tools, grouped by job</h2>
+    <p>Each tool takes the property as a parameter, so one connection covers every
+       property in your account (domain, URL-prefix and platform). Thirty-one run on
+       a hosted instance; the two that write to Google need a
+       <a href="/self-host">self-hosted install</a>.</p>
+  </div>
   <div class="grid grid-3">
     ${groupCards}
+    <div class="card card-ink lift">
+      <p class="count">Reference</p>
+      <h3>Every tool on one page</h3>
+      <p class="note">Which tools draw an interactive view, input limits, error behaviour and real output.</p>
+      <p class="go"><a class="cover" href="/tools">Open the reference ${ARROW}</a></p>
+    </div>
   </div>
-  <p class="more"><a href="/tools">Every tool on one page <span class="arw">&rarr;</span></a></p>
+</section>
 
-  <h2 id="how-it-works">How it works, and what it keeps</h2>
+<section class="sec container" aria-labelledby="how-it-works">
+  <div class="sec-head">
+    ${label("Data and access")}
+    <h2 class="h-sec" id="how-it-works">How it works, and what it keeps</h2>
+  </div>
   ${flowDiagram()}
-  <ul>
+  <ul class="keeps">
     <li>It requests exactly one Search Console permission,
         <code>webmasters.readonly</code>, plus Google's basic <code>openid</code> and
         <code>email</code> scopes, only to identify your account. It cannot change
@@ -311,17 +368,33 @@ export function landingPage(info: SiteInfo): string {
     <li>Ask Claude to run <code>export_my_data</code> to see everything held about
         you, or <code>disconnect_account</code> to erase it.</li>
   </ul>
-  <p class="more"><a href="/privacy">The privacy policy <span class="arw">&rarr;</span></a>
-     &nbsp; <a href="/compare">How it compares <span class="arw">&rarr;</span></a>
-     &nbsp; <a href="/faq">Questions <span class="arw">&rarr;</span></a></p>
+  <p class="links-row"><a href="/privacy">The privacy policy ${ARROW}</a>
+     <a href="/compare">How it compares ${ARROW}</a>
+     <a href="/faq">Questions ${ARROW}</a></p>
+</section>
 
-  <h2 id="open-source">Open source, and still moving</h2>
-  ${repoLine}
-  <ul class="news st">
-    ${news}
-  </ul>
-  ${aboutBlock()}
-</div>`;
+<section class="sec container" aria-labelledby="open-source">
+  <div class="glow glow-cta band">
+    <div class="band-copy">
+      <p class="eyebrow">Open source &middot; Apache 2.0</p>
+      <h2 id="open-source">Read the code, or run your own copy</h2>
+      <p>${bandBody}</p>
+    </div>
+    ${bandActions}
+  </div>
+  <div class="after-band">
+    <div>
+      <h3>Recent releases</h3>
+      <ul class="news">
+        ${news}
+      </ul>
+    </div>
+    <div>
+      <h3>Who runs it</h3>
+      ${aboutBlock()}
+    </div>
+  </div>
+</section>`;
 
   const description =
     "Connect Google Search Console to Claude by URL: 33 tools for quick wins, " +
@@ -345,6 +418,7 @@ export function landingPage(info: SiteInfo): string {
     contactEmail: info.contactEmail,
     canonical: base ? `${base}/` : undefined,
     markdownPath: markdownPathFor("/"),
+    path: "/",
     jsonLd,
   });
 }
@@ -365,18 +439,15 @@ export function privacyPage(info: SiteInfo): string {
         service up yourself, ask whoever gave you the link how to reach its operator.</p>`;
 
   const body = `
-<section class="hero">
-  <div class="hero-bg" aria-hidden="true"><div class="hero-grid"></div></div>
-  <div class="wrap hero-inner">
-    <span class="kicker">Legal</span>
-    <h1>Privacy policy</h1>
-    <p class="lede">What <code>${esc(host)}</code> does with your data when you
-       connect your Google account to it. It is written to match what the
-       software actually does; the source is public, so it can be checked.</p>
-  </div>
+<section class="container page-head">
+  <p class="kicker"><span class="sq" aria-hidden="true"></span>Legal</p>
+  <h1>Privacy policy</h1>
+  <p class="lede">What <code>${esc(host)}</code> does with your data when you
+     connect your Google account to it. It is written to match what the
+     software actually does; the source is public, so it can be checked.</p>
 </section>
 
-<div class="wrap page-body">
+<div class="container"><div class="prose">
   <h2>Who runs this service</h2>
   <p>An instance of the open-source <em>gsc-mcp-remote</em> server, operated by
      whoever deployed it at <code>${esc(host)}</code>. It is not operated by,
@@ -473,7 +544,7 @@ export function privacyPage(info: SiteInfo): string {
 
   <h2>Contact</h2>
   ${contact}
-</div>`;
+</div></div>`;
 
   return shell({
     title: "Privacy policy",
@@ -484,5 +555,6 @@ export function privacyPage(info: SiteInfo): string {
     contactEmail: info.contactEmail,
     canonical: base ? `${base}/privacy` : undefined,
     markdownPath: markdownPathFor("/privacy"),
+    path: "/privacy",
   });
 }

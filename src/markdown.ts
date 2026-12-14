@@ -104,7 +104,7 @@ function inline(nodes: Node[], ctx: Ctx): string {
     }
     if (!isElement(node)) continue;
     const tag = tagOf(node);
-    if (SKIP.has(tag) || node.getAttribute("aria-hidden") === "true") continue;
+    if (SKIP.has(tag) || node.getAttribute("aria-hidden") === "true" || node.getAttribute("data-md") === "skip") continue;
 
     switch (tag) {
       case "br":
@@ -239,7 +239,7 @@ function blocks(nodes: Node[], ctx: Ctx): string[] {
       continue;
     }
     const tag = tagOf(node);
-    if (SKIP.has(tag) || node.getAttribute("aria-hidden") === "true") continue;
+    if (SKIP.has(tag) || node.getAttribute("aria-hidden") === "true" || node.getAttribute("data-md") === "skip") continue;
     if (!BLOCK.has(tag)) {
       run.push(node);
       continue;

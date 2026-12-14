@@ -26,7 +26,7 @@ export { SERVER_VERSION };
 export const PRODUCT_NAME = "Google Search Console MCP Server - by k-o.pro (remote)";
 
 /** Bump when page content changes. Feeds dateModified and the sitemap's lastmod. */
-export const SITE_UPDATED = "2026-12-11";
+export const SITE_UPDATED = "2026-12-14";
 
 /** "13 October 2026", for prose. */
 export function humanDate(iso: string): string {
