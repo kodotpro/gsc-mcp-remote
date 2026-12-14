@@ -232,7 +232,7 @@ try {
   check("the policy names the single scope requested", privacyBody.includes("webmasters.readonly"));
   check("the policy names the deletion control that exists", privacyBody.includes("disconnect_account"));
   // Google's verification for a sensitive scope requires this statement on the
-  // privacy page, and docs/verification/scope-justifications.md says it is there.
+  // privacy page.
   check("the policy carries the Google API Services User Data Policy / Limited Use statement", /Google API Services User Data Policy/i.test(privacyBody) && /Limited Use/i.test(privacyBody));
   check("...and links to the policy itself", /<a href="https:\/\/developers\.google\.com\/terms\/api-services-user-data-policy"/.test(privacyBody));
   check("the policy says plainly that sign-in also uses openid and email", /openid/i.test(privacyBody) && /email/i.test(privacyBody) && !/One Google permission only/i.test(privacyBody));

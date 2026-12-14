@@ -17,7 +17,6 @@
  * Both constants stay empty until a public client passes Google's OAuth
  * verification for the Search Console scopes, which are classified sensitive.
  * While they are empty, setup requires a bring-your-own client and says so.
- * Verification prep for this project lives in docs/verification/.
  */
 export const EMBEDDED_CLIENT_ID = "";
 export const EMBEDDED_CLIENT_SECRET = "";

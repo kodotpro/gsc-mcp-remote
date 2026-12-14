@@ -167,7 +167,7 @@ This is what makes the server usable by anyone with a Google account.
 
 Optional extra gates: `GSC_ALLOWED_EMAILS`, `GSC_ALLOWED_EMAIL_DOMAINS`.
 
-Going fully public also needs Google's verification for the sensitive Search Console scope. The server already serves the two pages that requires — a home page at `/` and a privacy policy at `/privacy` — and [`verification/`](verification/) has the runbook, scope justifications and demo-video script.
+Going fully public also needs Google's verification for the sensitive Search Console scope. The server already serves the two pages that requires — a home page at `/` and a privacy policy at `/privacy`.
 
 ## Backups
 
@@ -274,9 +274,9 @@ sensitive Search Console scope. Two facts shape the timeline:
   real consent flow. Testing status is the mandatory beta stage, not a fallback.
 
 This server already serves the two pages that requires, at `/` and `/privacy`,
-built from `GSC_PUBLIC_URL`, `GSC_CONTACT_EMAIL` and `GSC_REPO_URL`. The
-[`verification/`](verification/) directory has the runbook, the per-scope
-justifications, and a demo-video script.
+built from `GSC_PUBLIC_URL`, `GSC_CONTACT_EMAIL` and `GSC_REPO_URL`. Request
+only `webmasters.readonly` (plus `openid` and `email`): a single read-only
+sensitive scope is the simplest review, and adding a scope later restarts it.
 
 Search Console scopes are classified **sensitive**, not **restricted**, so there
 is no third-party CASA security assessment to pay for — the cost is paperwork
