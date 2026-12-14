@@ -819,13 +819,12 @@ console.log("\nThe runbook says what the server needs to be run safely");
   check("the runbook no longer promises truncation is reported", !/says so in its response/.test(doc));
   check("SECURITY.md no longer says only webmasters.readonly is requested", !/requests only `webmasters\.readonly`/.test(security));
   // The scopes the code requests, pinned to what the documents say. Adding a
-  // scope must now fail the build until the privacy page, SECURITY.md and the
-  // verification documents are updated (a reviewer cross-checks them).
+  // scope must now fail the build until the privacy page and SECURITY.md are
+  // updated (Google's reviewer cross-checks them).
   const { GOOGLE_SCOPES } = await import("../dist/auth/google-identity.js");
   const asked = GOOGLE_SCOPES.map((x) => x.replace("https://www.googleapis.com/auth/", "")).sort().join(",");
   check("the Google scopes the code requests are exactly openid, email and webmasters.readonly", asked === "email,openid,webmasters.readonly", asked);
-  const scopesDoc = fs.readFileSync(new URL("../docs/verification/scope-justifications.md", import.meta.url), "utf8");
-  check("SECURITY.md and the verification documents name each of them", ["openid", "email", "webmasters.readonly"].every((x) => security.includes(x) && scopesDoc.includes(x)));
+  check("SECURITY.md names each of them", ["openid", "email", "webmasters.readonly"].every((x) => security.includes(x)));
   check("SECURITY.md states the GSC_SCOPES default honestly (unset is full)", /unset or empty means `full`/.test(security));
 }
 

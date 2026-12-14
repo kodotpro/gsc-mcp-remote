@@ -35,8 +35,7 @@ services:
       # Read-only: the Google OAuth client secrets JSON.
       - ./secrets:/secrets:ro
 
-    # This box also runs CloudPanel and n8n on 4 GB, with swap already in use.
-    # A runaway query here must not be able to starve them.
+    # Hard caps so a runaway query cannot starve anything else on the host.
     mem_limit: 512m
     memswap_limit: 512m
     pids_limit: 256
