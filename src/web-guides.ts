@@ -18,7 +18,7 @@ import { breadcrumbJsonLd, canonicalBase, crumbs, esc, markdownPathFor, shell, t
 import { htmlToMarkdown } from "./markdown.js";
 import { parse } from "node-html-parser";
 import {
-  SPARK, aboutBlock, authorJsonLd, claudeInstallUrl, exampleFigure, landingPage, privacyPage, toolTable,
+  ARROW, aboutBlock, authorJsonLd, claudeInstallUrl, exampleFigure, landingPage, privacyPage, toolTable,
   type SiteInfo,
 } from "./web-pages.js";
 import { VIEW_TOOLS } from "./apps.js";
@@ -44,9 +44,9 @@ const OVERVIEW: Crumb = { label: "Overview", path: "/" };
 
 function related(currentPath: string): string {
   const links = GUIDES.filter((g) => g.path !== currentPath)
-    .map((g) => `<li><a href="${esc(g.path)}">${esc(g.label)}</a></li>`)
+    .map((g) => `<li><a class="chip" href="${esc(g.path)}">${esc(g.label)}</a></li>`)
     .join("");
-  return `<h2>Related</h2><ul class="related"><li><a href="/">Overview</a></li>${links}</ul>`;
+  return `<h2>Related</h2><ul class="related"><li><a class="chip" href="/">Overview</a></li>${links}</ul>`;
 }
 
 function guidePage(o: GuideOptions): string {
@@ -54,22 +54,19 @@ function guidePage(o: GuideOptions): string {
   const trail: Crumb[] = [OVERVIEW, ...(o.trail ?? []), { label: GUIDES.find((g) => g.path === o.path)?.label ?? o.h1 }];
 
   const body = `
-<section class="hero">
-  <div class="hero-bg" aria-hidden="true"><div class="hero-grid"></div><div class="hero-glow"></div></div>
-  <div class="wrap hero-inner">
-    ${crumbs(trail)}
-    <span class="kicker">${esc(o.kicker)}</span>
-    <h1>${esc(o.h1)}</h1>
-    <p class="lede">${o.ledeHtml}</p>
-  </div>
+<section class="container page-head">
+  ${crumbs(trail)}
+  <p class="kicker"><span class="sq" aria-hidden="true"></span>${esc(o.kicker)}</p>
+  <h1>${esc(o.h1)}</h1>
+  <p class="lede">${o.ledeHtml}</p>
 </section>
 
-<div class="wrap page-body">
+<div class="container"><div class="prose">
 ${o.bodyHtml}
   <h2>About this page</h2>
   ${aboutBlock()}
   ${related(o.path)}
-</div>`;
+</div></div>`;
 
   const article: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -101,6 +98,7 @@ ${o.bodyHtml}
     contactEmail: o.info.contactEmail,
     canonical: base ? `${base}${o.path}` : undefined,
     markdownPath: markdownPathFor(o.path),
+    path: o.path,
     jsonLd: [article, author, ...breadcrumbJsonLd(trail, base, o.path), ...(o.extraJsonLd ?? [])],
   });
 }
@@ -122,7 +120,7 @@ function claudePage(info: SiteInfo): string {
        URL already filled in. claude.ai asks you to confirm the address before
        anything connects.</p>
     <div class="cta-row">
-      <a class="btn glass-brand" href="${esc(installUrl)}" rel="noopener">${SPARK}Add to Claude</a>
+      <a class="btn btn-ink" href="${esc(installUrl)}" rel="noopener">Add to Claude ${ARROW}</a>
     </div>
   </div>
   <div class="step">
@@ -737,7 +735,7 @@ function comparePage(info: SiteInfo): string {
 function faqPage(info: SiteInfo): string {
   const bodyHtml = `
   <h2>Questions and answers</h2>
-  ${FAQ.map(([q, a]) => `<div class="faq st"><h3>${esc(q)}</h3><p>${a}</p></div>`).join("\n")}`;
+  ${FAQ.map(([q, a]) => `<div class="faq"><h3>${esc(q)}</h3><p>${a}</p></div>`).join("\n")}`;
 
   const faqJsonLd = {
     "@context": "https://schema.org",
